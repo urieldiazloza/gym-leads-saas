@@ -1,8 +1,34 @@
 import { dispatchFollowUp, followUpEventTypes, prepareFollowUpMessage, type FollowUpChannel, type FollowUpDeliveryMode, type FollowUpEventType } from "@/lib/follow-up";
 import { getFollowUpDeliveryMode } from "@/lib/follow-up-config";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabase";
+import type { Gym } from "@/lib/gyms";
 
 export const leadStatuses = ["new", "contacted", "won", "lost"] as const;
+
+export const leadStatusLabels: Record<string, string> = {
+  new: "Nuevo",
+  contacted: "Contactado",
+  won: "Ganado",
+  lost: "Perdido",
+};
+
+export const objectiveOptions = [
+  "Bajar de peso",
+  "Ganar masa muscular",
+  "Mejorar condicion fisica",
+  "Tonificar el cuerpo",
+  "Rehabilitacion y salud",
+  "Deporte especifico",
+  "Otro",
+] as const;
+
+export const scheduleOptions = [
+  "Mananas (6am - 12pm)",
+  "Tardes (12pm - 6pm)",
+  "Noches (6pm - 10pm)",
+  "Solo fines de semana",
+  "Horario flexible",
+] as const;
 
 export type LeadStatus = (typeof leadStatuses)[number];
 
@@ -82,6 +108,7 @@ export type FollowUpLog = {
 export type LeadFilters = {
   query?: string;
   status?: LeadStatus;
+  gymId: string;
 };
 
 export type AdminMetrics = {
@@ -130,12 +157,17 @@ export function normalizeLeadPayload(input: unknown): LeadPayload {
 export function validateLeadPayload(payload: LeadPayload): LeadFieldErrors {
   const errors: LeadFieldErrors = {};
 
-  if (!payload.name) {
+  if (!payload.name.trim()) {
     errors.name = "El nombre es obligatorio.";
   }
 
-  if (!payload.phone) {
+  if (!payload.phone.trim()) {
     errors.phone = "El telefono es obligatorio.";
+  } else {
+    const digits = payload.phone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      errors.phone = "Ingresa al menos 10 digitos.";
+    }
   }
 
   return errors;
@@ -145,10 +177,11 @@ export function isLeadStatus(value: unknown): value is LeadStatus {
   return typeof value === "string" && leadStatuses.includes(value as LeadStatus);
 }
 
-export async function saveLead(payload: LeadPayload) {
-  const { data, error } = await supabase
+export async function saveLead(payload: LeadPayload, gymId: string) {
+  const { data, error } = await supabaseAdmin
     .from("leads")
     .insert({
+      gym_id: gymId,
       name: payload.name,
       phone: payload.phone,
       objective: payload.objective || null,
@@ -176,12 +209,13 @@ function normalizeLeadSearchQuery(value: string) {
   return value.trim().replace(/[,%()]/g, "");
 }
 
-export async function getLeads(filters: LeadFilters = {}): Promise<SavedLead[]> {
-  let query = supabase
+export async function getLeads(filters: LeadFilters): Promise<SavedLead[]> {
+  let query = supabaseAdmin
     .from("leads")
     .select(
       "id, name, phone, objective, schedule, message, status, whatsapp_opt_in, follow_up_step, last_contacted_at, next_follow_up_at, created_at",
-    );
+    )
+    .eq("gym_id", filters.gymId);
 
   const normalizedQuery = filters.query
     ? normalizeLeadSearchQuery(filters.query)
@@ -206,12 +240,13 @@ export async function getLeads(filters: LeadFilters = {}): Promise<SavedLead[]> 
   return data.map(mapSavedLead);
 }
 
-export async function getRecentFollowUpLogs(limit = 20): Promise<FollowUpLog[]> {
-  const { data, error } = await supabase
+export async function getRecentFollowUpLogs(gymId: string, limit = 20): Promise<FollowUpLog[]> {
+  const { data, error } = await supabaseAdmin
     .from("follow_up_logs")
     .select(
       "id, lead_id, lead_name, lead_phone, step_processed, message, event_type, executed_at",
     )
+    .eq("gym_id", gymId)
     .order("executed_at", { ascending: false })
     .limit(limit);
 
@@ -222,7 +257,7 @@ export async function getRecentFollowUpLogs(limit = 20): Promise<FollowUpLog[]> 
   return data.map(mapFollowUpLog);
 }
 
-export async function getAdminMetrics(): Promise<AdminMetrics> {
+export async function getAdminMetrics(gymId: string): Promise<AdminMetrics> {
   const now = new Date();
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
@@ -239,14 +274,15 @@ export async function getAdminMetrics(): Promise<AdminMetrics> {
     followUpsSentToday,
     followUpsFailedToday,
   ] = await Promise.all([
-    countLeadsByStatus("new"),
-    countLeadsByStatus("contacted"),
-    countLeadsByStatus("won"),
-    countLeadsByStatus("lost"),
+    countLeadsByStatus("new", gymId),
+    countLeadsByStatus("contacted", gymId),
+    countLeadsByStatus("won", gymId),
+    countLeadsByStatus("lost", gymId),
     countRows(
-      supabase
+      supabaseAdmin
         .from("leads")
         .select("id", { count: "exact", head: true })
+        .eq("gym_id", gymId)
         .eq("whatsapp_opt_in", true)
         .eq("follow_up_step", 0)
         .is("next_follow_up_at", null)
@@ -254,9 +290,10 @@ export async function getAdminMetrics(): Promise<AdminMetrics> {
         .neq("status", "lost"),
     ),
     countRows(
-      supabase
+      supabaseAdmin
         .from("leads")
         .select("id", { count: "exact", head: true })
+        .eq("gym_id", gymId)
         .eq("whatsapp_opt_in", true)
         .in("follow_up_step", [1, 2])
         .lte("next_follow_up_at", nowIso)
@@ -264,16 +301,18 @@ export async function getAdminMetrics(): Promise<AdminMetrics> {
         .neq("status", "lost"),
     ),
     countRows(
-      supabase
+      supabaseAdmin
         .from("follow_up_logs")
         .select("id", { count: "exact", head: true })
+        .eq("gym_id", gymId)
         .gte("executed_at", startOfDayIso)
         .in("event_type", ["simulated_follow_up_sent", "whatsapp_message_sent"]),
     ),
     countRows(
-      supabase
+      supabaseAdmin
         .from("follow_up_logs")
         .select("id", { count: "exact", head: true })
+        .eq("gym_id", gymId)
         .gte("executed_at", startOfDayIso)
         .eq("event_type", "whatsapp_message_failed"),
     ),
@@ -290,11 +329,12 @@ export async function getAdminMetrics(): Promise<AdminMetrics> {
   };
 }
 
-export async function updateLeadStatus(id: string, status: LeadStatus) {
-  const { data, error } = await supabase
+export async function updateLeadStatus(id: string, status: LeadStatus, gymId: string) {
+  const { data, error } = await supabaseAdmin
     .from("leads")
     .update({ status })
     .eq("id", id)
+    .eq("gym_id", gymId)
     .select(
       "id, name, phone, objective, schedule, message, status, whatsapp_opt_in, follow_up_step, last_contacted_at, next_follow_up_at, created_at",
     )
@@ -307,8 +347,8 @@ export async function updateLeadStatus(id: string, status: LeadStatus) {
   return mapSavedLead(data);
 }
 
-export async function processPendingFollowUps(): Promise<FollowUpBatchResult> {
-  const leads = await getLeads();
+export async function processPendingFollowUps(gymId: string, gym: Gym): Promise<FollowUpBatchResult> {
+  const leads = await getLeads({ gymId });
   const now = new Date();
   const processed: FollowUpResult[] = [];
   const failed: FollowUpFailure[] = [];
@@ -345,6 +385,7 @@ export async function processPendingFollowUps(): Promise<FollowUpBatchResult> {
       try {
         await saveFollowUpLog({
           leadId: lead.id,
+          gymId,
           leadName: lead.name,
           leadPhone: lead.phone,
           stepProcessed: preparedMessage.stepProcessed,
@@ -373,7 +414,7 @@ export async function processPendingFollowUps(): Promise<FollowUpBatchResult> {
     let updatedLead: SavedLead;
 
     try {
-      updatedLead = await updateLeadFollowUp(lead.id, {
+      updatedLead = await updateLeadFollowUp(lead.id, gymId, {
         followUpStep: followUpPlan.updatedFollowUpStep,
         lastContactedAt: followUpPlan.lastContactedAt,
         nextFollowUpAt: followUpPlan.nextFollowUpAt,
@@ -401,6 +442,7 @@ export async function processPendingFollowUps(): Promise<FollowUpBatchResult> {
     try {
       await saveFollowUpLog({
         leadId: updatedLead.id,
+        gymId,
         leadName: updatedLead.name,
         leadPhone: updatedLead.phone,
         stepProcessed: preparedMessage.stepProcessed,
@@ -497,13 +539,14 @@ function addDays(date: Date, days: number) {
 
 async function updateLeadFollowUp(
   id: string,
+  gymId: string,
   input: {
     followUpStep: number;
     lastContactedAt: string;
     nextFollowUpAt: string | null;
   },
 ) {
-  const { data, error } = await supabase
+  const { data, error } = await supabaseAdmin
     .from("leads")
     .update({
       follow_up_step: input.followUpStep,
@@ -511,6 +554,7 @@ async function updateLeadFollowUp(
       next_follow_up_at: input.nextFollowUpAt,
     })
     .eq("id", id)
+    .eq("gym_id", gymId)
     .select(
       "id, name, phone, objective, schedule, message, status, whatsapp_opt_in, follow_up_step, last_contacted_at, next_follow_up_at, created_at",
     )
@@ -525,6 +569,7 @@ async function updateLeadFollowUp(
 
 async function saveFollowUpLog(input: {
   leadId: string;
+  gymId: string;
   leadName: string;
   leadPhone: string;
   stepProcessed: number;
@@ -532,8 +577,9 @@ async function saveFollowUpLog(input: {
   eventType: FollowUpEventType;
   executedAt: string;
 }) {
-  const { error } = await supabase.from("follow_up_logs").insert({
+  const { error } = await supabaseAdmin.from("follow_up_logs").insert({
     lead_id: input.leadId,
+    gym_id: input.gymId,
     lead_name: input.leadName,
     lead_phone: input.leadPhone,
     step_processed: input.stepProcessed,
@@ -547,9 +593,13 @@ async function saveFollowUpLog(input: {
   }
 }
 
-async function countLeadsByStatus(status: LeadStatus) {
+async function countLeadsByStatus(status: LeadStatus, gymId: string) {
   return countRows(
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", status),
+    supabaseAdmin
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("status", status)
+      .eq("gym_id", gymId),
   );
 }
 
