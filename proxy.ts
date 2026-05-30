@@ -14,8 +14,15 @@ export function proxy(request: NextRequest) {
 
   if (!slugFromPath) return NextResponse.next();
 
-  // Rutas de login no requieren sesión
-  if (pathname.includes("/admin/login")) return NextResponse.next();
+  // Rutas de login: redirigir al dashboard si ya hay sesión válida para este gym
+  if (pathname.includes("/admin/login")) {
+    const loginToken = request.cookies.get("admin_session")?.value;
+    const loginSession = loginToken ? verifySessionToken(loginToken) : null;
+    if (loginSession) {
+      return NextResponse.redirect(new URL(`/${slugFromPath}/admin`, request.url));
+    }
+    return NextResponse.next();
+  }
 
   const token = request.cookies.get("admin_session")?.value;
   const session = token ? verifySessionToken(token) : null;

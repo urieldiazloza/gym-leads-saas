@@ -1,6 +1,10 @@
 import { createHmac, timingSafeEqual } from "crypto";
 
-const SESSION_SECRET = process.env.ADMIN_SESSION_SECRET!;
+const _SESSION_SECRET_RAW = process.env.ADMIN_SESSION_SECRET;
+if (!_SESSION_SECRET_RAW) {
+  throw new Error("Missing ADMIN_SESSION_SECRET environment variable");
+}
+const SESSION_SECRET: string = _SESSION_SECRET_RAW;
 const COOKIE_NAME = "admin_session";
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 horas
 
@@ -27,7 +31,9 @@ export function verifySessionToken(token: string): SessionPayload | null {
     const sig = decoded.slice(lastDot + 1);
 
     const expectedSig = sign(payload);
-    if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
+    const sigBuf = Buffer.from(sig);
+    const expectedSigBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expectedSigBuf.length || !timingSafeEqual(sigBuf, expectedSigBuf)) return null;
 
     const colonIdx = payload.indexOf(":");
     if (colonIdx === -1) return null;
