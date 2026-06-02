@@ -1,21 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifySessionToken } from "@/lib/admin-auth";
-import { getGymBySlug } from "@/lib/gyms";
 import { supabaseAdmin } from "@/lib/supabase";
+import { requireGymAdmin } from "@/lib/tenant-auth";
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
-  const token = request.cookies.get("admin_session")?.value;
-  const session = token ? verifySessionToken(token) : null;
-  if (!session) return NextResponse.json({ success: false }, { status: 401 });
 
-  const gym = await getGymBySlug(slug);
-  if (!gym || gym.id !== session.gymId) {
-    return NextResponse.json({ success: false }, { status: 403 });
-  }
+  const auth = await requireGymAdmin(request, slug);
+  if (!auth.success) return auth.response;
 
   const body = (await request.json()) as Record<string, unknown>;
 
@@ -24,7 +18,17 @@ export async function PATCH(
       typeof body.customName === "string" && body.customName.trim()
         ? body.customName.trim()
         : null;
-    await supabaseAdmin.from("gyms").update({ custom_name: customName }).eq("id", gym.id);
+    const { error } = await supabaseAdmin
+      .from("gyms")
+      .update({ custom_name: customName })
+      .eq("id", auth.gym.id);
+
+    if (error) {
+      return NextResponse.json(
+        { success: false, message: "No se pudo actualizar la configuracion." },
+        { status: 500 },
+      );
+    }
   }
 
   return NextResponse.json({ success: true });

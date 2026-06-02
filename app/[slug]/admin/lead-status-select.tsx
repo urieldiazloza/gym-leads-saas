@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { leadStatusLabels, leadStatuses, type LeadStatus } from "@/lib/leads";
+import { leadStatusLabels, leadStatuses, type LeadStatus } from "@/lib/lead-types";
 
-const selectColorClasses: Record<LeadStatus, string> = {
-  new: "border-blue-300 focus:border-blue-400 focus:ring-blue-100",
-  contacted: "border-orange-300 focus:border-orange-400 focus:ring-orange-100",
-  won: "border-emerald-300 focus:border-emerald-400 focus:ring-emerald-100",
-  lost: "border-zinc-300 focus:border-zinc-400 focus:ring-zinc-100",
+const selectRingClasses: Record<LeadStatus, string> = {
+  new: "ring-blue-500/30 text-blue-400 focus:ring-blue-500/50",
+  contacted: "ring-orange-500/30 text-orange-400 focus:ring-orange-500/50",
+  won: "ring-emerald-500/30 text-emerald-400 focus:ring-emerald-500/50",
+  lost: "ring-zinc-700 text-zinc-500 focus:ring-zinc-600",
 };
 
 export function LeadStatusSelect({
@@ -67,17 +67,19 @@ export function LeadStatusSelect({
         onChange={(e) => void handleChange(e.target.value as LeadStatus)}
         disabled={isPending}
         aria-label="Cambiar estado del lead"
-        className={`h-9 min-w-[9rem] cursor-pointer rounded-lg border bg-white px-2.5 text-xs font-medium text-zinc-900 outline-none transition-colors duration-200 focus:ring-4 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:opacity-60 ${selectColorClasses[status]}`}
+        className={`h-7 min-w-[8.5rem] cursor-pointer rounded-md bg-white/[0.04] px-2 text-xs font-medium outline-none ring-1 ring-inset transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${selectRingClasses[status]}`}
       >
         {leadStatuses.map((opt) => (
-          <option key={opt} value={opt}>
+          <option key={opt} value={opt} className="bg-zinc-900 text-white">
             {leadStatusLabels[opt] ?? opt}
           </option>
         ))}
       </select>
-      <p className="min-h-4 text-xs text-zinc-400">
-        {isPending ? "Guardando..." : message}
-      </p>
+      {(isPending || message) && (
+        <p className="text-[10px] text-zinc-500">
+          {isPending ? "Guardando..." : message}
+        </p>
+      )}
     </div>
   );
 }

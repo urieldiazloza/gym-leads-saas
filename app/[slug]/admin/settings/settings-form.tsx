@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 
 type Props = {
@@ -46,17 +47,17 @@ export function SettingsForm({ slug, initialCustomName, gymName }: Props) {
   }
 
   return (
-    <form
-      onSubmit={(e) => { void handleSubmit(e); }}
-      className="mt-4 space-y-4"
-    >
+    <form onSubmit={(e) => { void handleSubmit(e); }} className="space-y-4">
       {error ? (
-        <p className="text-sm text-red-400">{error}</p>
+        <div className="rounded-lg bg-red-500/5 px-4 py-3 ring-1 ring-inset ring-red-500/20">
+          <p className="text-sm text-red-400">{error}</p>
+        </div>
       ) : null}
 
       <div>
-        <label htmlFor="customName" className="block text-sm font-medium text-zinc-400">
-          Nombre personalizado (opcional)
+        <label htmlFor="customName" className="block text-sm font-medium text-zinc-300">
+          Nombre personalizado
+          <span className="ml-1.5 text-xs font-normal text-zinc-600">(opcional)</span>
         </label>
         <input
           id="customName"
@@ -65,9 +66,9 @@ export function SettingsForm({ slug, initialCustomName, gymName }: Props) {
           value={customName}
           onChange={(e) => setCustomName(e.target.value)}
           placeholder={gymName}
-          className="mt-1 h-10 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-sm text-white outline-none focus:border-orange-500"
+          className="mt-1.5 h-10 w-full rounded-lg bg-white/[0.04] px-3 text-sm text-white placeholder:text-zinc-600 outline-none ring-1 ring-inset ring-white/[0.08] transition-all focus:ring-orange-500/40"
         />
-        <p className="mt-1 text-xs text-zinc-600">
+        <p className="mt-1.5 text-xs text-zinc-600">
           Se mostrará en la landing de tu gimnasio en lugar del nombre registrado.
         </p>
       </div>
@@ -75,9 +76,26 @@ export function SettingsForm({ slug, initialCustomName, gymName }: Props) {
       <button
         type="submit"
         disabled={saving}
-        className="h-9 rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {saving ? "Guardando..." : saved ? "Guardado ✓" : "Guardar"}
+        {saving ? (
+          <>
+            <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.3" strokeWidth="4" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+            </svg>
+            Guardando...
+          </>
+        ) : saved ? (
+          <>
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+            </svg>
+            Guardado
+          </>
+        ) : (
+          "Guardar cambios"
+        )}
       </button>
     </form>
   );

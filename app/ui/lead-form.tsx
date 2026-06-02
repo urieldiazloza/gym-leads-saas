@@ -10,7 +10,7 @@ import {
   type LeadApiResponse,
   type LeadFieldErrors,
   type LeadPayload,
-} from "@/lib/leads";
+} from "@/lib/lead-types";
 
 const objectiveIcons: Record<string, string> = {
   "Bajar de peso": "🔥",
@@ -51,7 +51,7 @@ function FieldError({ error }: { error?: string }) {
   );
 }
 
-export function LeadForm({ gymSlug }: { gymSlug?: string }) {
+export function LeadForm({ gymSlug }: { gymSlug: string }) {
   const [fields, setFields] = useState<LeadPayload>(emptyLeadPayload);
   const [errors, setErrors] = useState<LeadFieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -87,8 +87,7 @@ export function LeadForm({ gymSlug }: { gymSlug?: string }) {
     setServerError("");
 
     try {
-      const apiUrl = gymSlug ? `/api/${gymSlug}/leads` : "/api/leads";
-      const response = await fetch(apiUrl, {
+      const response = await fetch(`/api/${gymSlug}/leads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(fields),

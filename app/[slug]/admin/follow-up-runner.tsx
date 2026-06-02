@@ -42,10 +42,7 @@ export function FollowUpRunner({ slug }: { slug: string }) {
     setResult(null);
 
     try {
-      const response = await fetch(`/api/${slug}/follow-up`, {
-        method: "POST",
-      });
-
+      const response = await fetch(`/api/${slug}/follow-up`, { method: "POST" });
       const data = (await response.json()) as FollowUpRunResponse;
 
       if (response.status === 401) {
@@ -69,37 +66,69 @@ export function FollowUpRunner({ slug }: { slug: string }) {
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-zinc-200">Seguimiento manual</h2>
-          <p className="text-sm text-zinc-500">
-            Ejecuta el seguimiento en modo simulado o live según tu configuración.
-          </p>
+    <div className="overflow-hidden rounded-xl ring-1 ring-inset ring-white/[0.06]">
+      <div className="border-b border-white/[0.05] bg-white/[0.02] px-5 py-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Seguimiento manual</h2>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Ejecuta el ciclo de seguimiento en modo simulado o live según tu configuración.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleRun()}
+            disabled={isLoading}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isLoading ? (
+              <>
+                <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.3" strokeWidth="4" />
+                  <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+                </svg>
+                Procesando...
+              </>
+            ) : (
+              <>
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                </svg>
+                Procesar seguimientos
+              </>
+            )}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleRun()}
-          disabled={isLoading}
-          className="inline-flex h-10 items-center justify-center rounded-lg bg-orange-500 px-5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
-        >
-          {isLoading ? "Procesando..." : "Procesar seguimientos"}
-        </button>
       </div>
 
-      {error && (
-        <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
+      {(error || result) && (
+        <div className="px-5 py-4">
+          {error && (
+            <div className="rounded-lg bg-red-500/5 px-4 py-3 ring-1 ring-inset ring-red-500/20">
+              <p className="text-sm text-red-400">{error}</p>
+            </div>
+          )}
+          {result && (
+            <div className="rounded-lg bg-emerald-500/5 px-4 py-3 ring-1 ring-inset ring-emerald-500/20">
+              <p className="text-sm font-semibold text-emerald-400">{result.message}</p>
+              <div className="mt-2 flex flex-wrap gap-4 text-xs text-zinc-500">
+                <span>
+                  Modo:{" "}
+                  <span className="text-zinc-300">{result.deliveryMode ?? "simulated"}</span>
+                </span>
+                <span>
+                  Procesados:{" "}
+                  <span className="text-zinc-300">{result.processedCount ?? 0}</span>
+                </span>
+                <span>
+                  Fallos:{" "}
+                  <span className="text-zinc-300">{result.failedCount ?? 0}</span>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
-
-      {result && (
-        <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
-          <p className="font-medium">{result.message}</p>
-          <p className="mt-1 text-zinc-400">Modo: {result.deliveryMode ?? "simulated"}</p>
-          <p className="text-zinc-400">Procesados: {result.processedCount ?? 0} · Fallos: {result.failedCount ?? 0}</p>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
