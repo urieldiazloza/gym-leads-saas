@@ -144,6 +144,23 @@ export async function getLeads(filters: LeadFilters): Promise<SavedLead[]> {
   return data.map(mapSavedLead);
 }
 
+export async function getLeadById(id: string, gymId: string): Promise<SavedLead | null> {
+  const { data, error } = await supabaseAdmin
+    .from("leads")
+    .select(
+      "id, name, phone, objective, schedule, message, status, whatsapp_opt_in, follow_up_step, last_contacted_at, next_follow_up_at, created_at",
+    )
+    .eq("id", id)
+    .eq("gym_id", gymId)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return mapSavedLead(data);
+}
+
 export async function getRecentFollowUpLogs(gymId: string, limit = 20): Promise<FollowUpLog[]> {
   const { data, error } = await supabaseAdmin
     .from("follow_up_logs")
@@ -156,6 +173,26 @@ export async function getRecentFollowUpLogs(gymId: string, limit = 20): Promise<
 
   if (error || !data) {
     throw new Error(error?.message || "No se pudieron cargar los logs de seguimiento.");
+  }
+
+  return data.map(mapFollowUpLog);
+}
+
+export async function getFollowUpLogsForLead(
+  leadId: string,
+  gymId: string,
+): Promise<FollowUpLog[]> {
+  const { data, error } = await supabaseAdmin
+    .from("follow_up_logs")
+    .select(
+      "id, lead_id, lead_name, lead_phone, step_processed, message, event_type, executed_at",
+    )
+    .eq("gym_id", gymId)
+    .eq("lead_id", leadId)
+    .order("executed_at", { ascending: false });
+
+  if (error || !data) {
+    throw new Error(error?.message || "No se pudieron cargar los logs del lead.");
   }
 
   return data.map(mapFollowUpLog);
@@ -252,6 +289,8 @@ export async function updateLeadStatus(id: string, status: LeadStatus, gymId: st
 }
 
 export async function processPendingFollowUps(gymId: string, gym: Gym): Promise<FollowUpBatchResult> {
+  void gym;
+
   const leads = await getLeads({ gymId });
   const now = new Date();
   const processed: FollowUpResult[] = [];

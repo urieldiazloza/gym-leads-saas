@@ -357,9 +357,12 @@ export default async function AdminPage({
                       <div className="flex items-center gap-3">
                         <LeadAvatar name={lead.name} />
                         <div className="min-w-0">
-                          <p className="max-w-[140px] truncate font-semibold text-white">
+                          <Link
+                            href={`/${slug}/admin/leads/${lead.id}`}
+                            className="block max-w-[140px] truncate font-semibold text-white transition-colors hover:text-orange-300"
+                          >
                             {lead.name}
-                          </p>
+                          </Link>
                           <a
                             href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
                             target="_blank"
